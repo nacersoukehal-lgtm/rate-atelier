@@ -30,7 +30,16 @@ const financeHistory = (() => {
 
   function metal(code,days = 30) {
     return load("https://standardbullion.com/api/v1/market/history?" + new URLSearchParams({metal:code,range:({7:"7d",30:"1m",365:"1y"})[days] ?? "1m"}),
-      data => data.points.filter(row => Date.parse(row.t) >= Date.now()-days*day).map(row => ({date:row.t,value:row.price})));
+      data => data.points.filter(row => Date.parse(row.t) >= Date.now()-days*day).map(row => ({date:row.t,value:row.price})))
+      .then(rows => { if(rows.length < 2) throw Error("Insufficient history"); return rows; })
+      .catch(async () => {
+        const rows = await load("./chart-history-snapshot.json?asset=" + encodeURIComponent(code),data =>
+          (data.series?.[code]?.points ?? []).map(row => ({date:row.date,value:row.price})));
+        const selected = rows.filter(row => Date.parse(row.date) >= Date.now()-days*day);
+        if(selected.length < 2) throw Error("Saved history does not cover this selection");
+        selected.saved = true;
+        return selected;
+      });
   }
 
   function bitcoin(days = 30) {
@@ -42,8 +51,10 @@ const financeHistory = (() => {
   async function ratio(days) {
     const [gold,silver] = await Promise.all([metal("XAU",days),metal("XAG",days)]);
     const byTime = new Map(silver.map(point => [point.date,point.value]));
-    return gold.filter(point => byTime.has(point.date))
+    const points = gold.filter(point => byTime.has(point.date))
       .map(point => ({date:point.date,value:point.value/byTime.get(point.date)}));
+    points.saved = gold.saved || silver.saved;
+    return points;
   }
   return {fx,metal,bitcoin,ratio};
 })();
@@ -221,12 +232,14 @@ if (assetHistory) {
     const days = Number(range.value);
     let points = await (asset === "BTC" ? financeHistory.bitcoin(days) :
       currency ? financeHistory.fx("USD",asset,days) : asset === "ratio" ? financeHistory.ratio(days) : financeHistory.metal(asset,days));
-    const gaps = asset === "XAU";
+    const saved = points.saved;
+    const gaps = ["XAU","XAG","XPT","XPD","ratio"].includes(asset);
     if (gaps) points = points.filter(point => ![0,6].includes(new Date(point.date).getUTCDay()));
+    const historyLabel = label + (saved ? " · Saved published history; live refresh unavailable" : "");
     if (days === 365 && Date.parse(points.at(-1)?.date)-Date.parse(points[0]?.date) < 300*86400000) {
-      return {points,format,label:label + " · Partial one-year coverage",gaps};
+      return {points,format,label:historyLabel + " · Partial one-year coverage",gaps};
     }
-    return {points,format,label,gaps};
+    return {points,format,label:historyLabel,gaps};
   },() => range.value);
   range.addEventListener("change",update);
   update();

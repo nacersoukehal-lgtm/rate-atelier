@@ -32,7 +32,7 @@
     const status = byId("pair-status");
     const chart = byId("pair-chart");
     const amount = byId("pair-amount");
-    const snapshot = byId("landing-quote")?.dataset;
+    const snapshot = byId("landing-quote")?.dataset ?? pair.dataset;
     let latest = positive(Number(snapshot?.snapshotRate)) && Number.isFinite(Date.parse(snapshot.snapshotDate))
       ? {date:day(snapshot.snapshotDate),value:Number(snapshot.snapshotRate)} : null;
     let request = 0;
@@ -66,7 +66,18 @@
           (to === "EUR" ? "ECB via Frankfurter" : "Frankfurter") + " · Latest observation " + last.date;
       } catch {
         if (request !== current) return;
+        if (!latest) {
+          try {
+            const saved = await getJSON("./currency-reference-snapshot.json");
+            const row = new Map(saved.rates ?? []).get(to);
+            if (request !== current) return;
+            if (from === "USD" && positive(row?.rate) && Number.isFinite(Date.parse(row.date))) {
+              latest = {date:row.date,value:row.rate};
+            }
+          } catch {}
+        }
         renderConverter();
+        if (latest) byId("pair-source").textContent += " · Saved reference; live refresh unavailable";
         status.textContent = "History unavailable for this range. Try a different range or try again later.";
       }
     }

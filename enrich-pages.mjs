@@ -333,6 +333,19 @@ const displayNames = new Intl.DisplayNames("en",{type:"currency"});
 const currencySnapshot = {base:"USD",builtAt:new Date().toISOString(),rates:[...currencyRows],
   names:[...currencyRows.keys()].map(code => [code,displayNames.of(code)])};
 await write("currency-reference-snapshot.json",JSON.stringify(currencySnapshot));
+// Keep the initial converter useful without a successful browser-side request.
+for (const file of files.filter(name => /^usd-to-[a-z]{3}\.html$/.test(name))) {
+  let html = await read(file);
+  const code = html.match(/data-fx-pair="USD\/([A-Z]{3})"/)?.[1];
+  const row = currencyRows.get(code);
+  if (!row || !html.includes('id="pair-result"')) continue;
+  html = html.replace('data-fx-pair="USD/'+code+'"',
+    'data-fx-pair="USD/'+code+'" data-snapshot-rate="'+row.rate+'" data-snapshot-date="'+row.date+'"');
+  const amount = Number(html.match(/id="pair-amount"[^>]*value="([\d.]+)"/)?.[1] ?? 100);
+  html = put(html,"pair-result",new Intl.NumberFormat("en-US",{style:"currency",currency:code,currencyDisplay:"code"}).format(amount*row.rate));
+  html = put(html,"pair-source","Published reference · 1 USD = "+row.rate.toFixed(6)+" "+code+" · "+escape(row.source ?? "Frankfurter")+" · "+observation(row.date));
+  await write(file,html);
+}
 for (const file of ["travel-exchange-cost-calculator.html","multiple-currency-converter.html"]) {
   let html = await read(file);
   html = html.replace("</head>",'<script id="published-fx-data" type="application/json">'+JSON.stringify(currencySnapshot).replaceAll("<","\\u003c")+"</script>\n</head>");
