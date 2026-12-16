@@ -346,9 +346,10 @@ for (const file of files.filter(name => /^usd-to-[a-z]{3}\.html$/.test(name))) {
   html = put(html,"pair-source","Published reference · 1 USD = "+row.rate.toFixed(6)+" "+code+" · "+escape(row.source ?? "Frankfurter")+" · "+observation(row.date));
   await write(file,html);
 }
-for (const file of ["travel-exchange-cost-calculator.html","multiple-currency-converter.html","exchange-offer-checker.html"]) {
+for (const file of ["travel-exchange-cost-calculator.html","multiple-currency-converter.html","exchange-offer-checker.html","gold-jewelry-price-checker.html"]) {
   let html = await read(file);
   html = html.replace("</head>",'<script id="published-fx-data" type="application/json">'+JSON.stringify(currencySnapshot).replaceAll("<","\\u003c")+"</script>\n</head>");
+  if (file === "gold-jewelry-price-checker.html" && published.XAU) html = html.replace("</head>",'<script id="published-jewelry-gold" type="application/json">'+JSON.stringify(published.XAU).replaceAll("<","\\u003c")+'</script>\n</head>');
   const reference = currencyRows.get("EUR");
   if (file === "travel-exchange-cost-calculator.html" && reference) {
     html = put(html,"travel-reference-note","1 USD = "+escape(reference.rate.toFixed(6))+" EUR · "+escape(reference.source)+" · Reference date: "+observation(reference.date));
