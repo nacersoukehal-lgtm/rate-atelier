@@ -11,8 +11,10 @@
   let feed=currencyFeed.seed(), loading=true, report=null, last=null, example=false;
   let sharedNote=params.get("reference-note")?.slice(0,600)||"";
   const common=["USD","EUR","GBP","CAD","AUD","DZD","JPY","CHF","INR","MXN","CNY","AED","SAR"];
+  let conventional;
+  try { conventional=new Set(Intl.supportedValuesOf("currency")); } catch { conventional=new Set(common); }
   function populate(){
-    const codes=[...new Set([...common,...(feed?.names.keys()??[])])].filter(c=>/^[A-Z]{3}$/.test(c)&&!["XAU","XAG","XPT","XPD"].includes(c));
+    const codes=[...new Set([...common,...(feed?.names.keys()??[])])].filter(c=>conventional.has(c)&&!["XAU","XAG","XPT","XPD"].includes(c));
     for(const [id,initial] of [["offer-from","USD"],["offer-to","EUR"]]){
       const chosen=get(id).value||initial;
       get(id).replaceChildren(...codes.map(c=>new Option(c+" — "+names.of(c),c)));
@@ -40,7 +42,7 @@
     if(!positive(a?.rate)||!positive(b?.rate)||from===to)return null;
     const observations=[from,to].filter(c=>c!=="USD").map(c=>({code:c,...feed.rates.get(c)}));
     if(!observations.every(r=>validDate(r.date)))return null;
-    return {rate:b.rate/a.rate,date:observations.map(r=>r.date).sort()[0],note:observations.map(r=>r.code+": "+r.date+" · "+(r.source||feed.source)).join("; ")+(feed.published?" · Saved published reference; live feed unavailable":"")};
+    return {rate:b.rate/a.rate,date:observations.map(r=>r.date).sort()[0],note:observations.map(r=>r.code+": "+r.date+" · "+(r.source||feed.source)).join("; ")+(feed.published?(loading?" · Published reference; checking for updates":" · Saved published reference; live feed unavailable"):"")};
   }
   function render(){
     report=null;last=null;result.hidden=true;
