@@ -346,7 +346,7 @@ for (const file of files.filter(name => /^usd-to-[a-z]{3}\.html$/.test(name))) {
   html = put(html,"pair-source","Published reference · 1 USD = "+row.rate.toFixed(6)+" "+code+" · "+escape(row.source ?? "Frankfurter")+" · "+observation(row.date));
   await write(file,html);
 }
-for (const file of ["travel-exchange-cost-calculator.html","multiple-currency-converter.html"]) {
+for (const file of ["travel-exchange-cost-calculator.html","multiple-currency-converter.html","exchange-offer-checker.html"]) {
   let html = await read(file);
   html = html.replace("</head>",'<script id="published-fx-data" type="application/json">'+JSON.stringify(currencySnapshot).replaceAll("<","\\u003c")+"</script>\n</head>");
   const reference = currencyRows.get("EUR");
